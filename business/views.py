@@ -4,6 +4,8 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_http_methods
 from .models import Product, Enquiry, SiteSettings
 from .forms import EnquiryForm
+from django.conf import settings
+from django.core.mail import send_mail
 
 def common_context():
     return {"site": SiteSettings.get_settings()}
@@ -36,10 +38,39 @@ def product_detail(request, slug):
 @require_http_methods(["GET", "POST"])
 def contact(request):
     form = EnquiryForm(request.POST or None)
+
     if request.method == "POST" and form.is_valid():
         enquiry = form.save()
-        messages.success(request, "Thank you. Your enquiry has been submitted. The PEETHA team can follow up with you.")
+
+        subject = f"New PEETHA Enquiry - {enquiry.name}"
+
+        message = f"""
+New customer enquiry received.
+
+Name: {enquiry.name}
+Company: {enquiry.company}
+Phone: {enquiry.phone}
+Email: {enquiry.email}
+State: {enquiry.state}
+City: {enquiry.city}
+Product: {enquiry.product}
+Quantity: {enquiry.quantity}
+
+Details:
+{enquiry.details}
+"""
+
+        send_mail(
+            subject,
+            message,
+            settings.DEFAULT_FROM_EMAIL,
+            [settings.ENQUIRY_RECEIVER_EMAIL],
+            fail_silently=False,
+        )
+
+        messages.success(request, "Thank you! Your enquiry has been submitted.")
         return redirect("contact")
+
     context = common_context()
     context["form"] = form
     return render(request, "business/contact.html", context)
